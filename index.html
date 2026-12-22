@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leggi di potenza e crescita — Esploratore dati</title>
+  <meta name="description" content="Esplora interattivamente i dati su frequenza cardiaca, lifespan, massa e tasso metabolico negli animali. Grafici in stile Desmos con fit personalizzabili." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+  <script src="https://cdn.jsdelivr.net/npm/regression@2.0.1/dist/regression.min.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="page-bg">
+    <div class="orb orb-a"></div>
+    <div class="orb orb-b"></div>
+  </div>
+
+  <header class="site-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M3 3v18h18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M7 16l3-5 3 3 4-8 2 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="16" r="1.2" fill="currentColor"/><circle cx="10" cy="11" r="1.2" fill="currentColor"/><circle cx="13" cy="14" r="1.2" fill="currentColor"/><circle cx="17" cy="6" r="1.2" fill="currentColor"/></svg>
+      </div>
+      <div class="brand-text">
+        <p class="brand-kicker">Fisica medica · Leggi di potenza e crescita</p>
+        <h1>Esploratore di dati allometrici</h1>
+      </div>
+    </div>
+    <p class="brand-sub">Grafici interattivi in stile Desmos per esplorare relazioni tra massa, frequenza cardiaca, longevità e metabolismo.</p>
+  </header>
+
+  <main class="shell">
+    <nav class="tabs" aria-label="Dataset">
+      <button class="tab-btn active" data-tab="tab-heart" id="btn-tab-heart">
+        <span class="tab-num">01</span>
+        <span class="tab-label">
+          <strong>Frequenza cardiaca &amp; lifespan</strong>
+          <small>frequenza_cardiaca_lifespan_vs_mass_tabelle.xlsx</small>
+        </span>
+      </button>
+      <button class="tab-btn" data-tab="tab-obs" id="btn-tab-obs">
+        <span class="tab-num">02</span>
+        <span class="tab-label">
+          <strong>Massa &amp; tasso metabolico</strong>
+          <small>observations.xlsx</small>
+        </span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: HEART RATE -->
+    <section class="tab-panel active" id="tab-heart">
+      <div class="workspace">
+        <aside class="panel controls">
+          <div class="panel-head">
+            <h2>Controlli</h2>
+            <p>Configura assi, gruppi e modello di fit.</p>
+          </div>
+
+          <div class="control-block">
+            <label class="field-label" for="heart-x">Asse X</label>
+            <select id="heart-x" class="field-select"></select>
+          </div>
+          <div class="control-block">
+            <label class="field-label" for="heart-y">Asse Y</label>
+            <select id="heart-y" class="field-select"></select>
+          </div>
+
+          <div class="control-row">
+            <label class="toggle">
+              <input type="checkbox" id="heart-logx" />
+              <span class="toggle-ui"></span>
+              <span class="toggle-label">Scala log X</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="heart-logy" />
+              <span class="toggle-ui"></span>
+              <span class="toggle-label">Scala log Y</span>
+            </label>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="control-block">
+            <div class="field-label-row">
+              <span class="field-label">Gruppi animali</span>
+              <div class="mini-actions">
+                <button class="link-btn" id="heart-select-all" type="button">Tutti</button>
+                <button class="link-btn" id="heart-select-none" type="button">Nessuno</button>
+              </div>
+            </div>
+            <p class="field-hint">Seleziona uno o più gruppi (ogni gruppo = una tab del file Excel). I dati selezionati vengono aggregati nello stesso grafico.</p>
+            <div id="heart-groups" class="group-list"></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="control-block">
+            <label class="field-label" for="heart-fit">Curva di fit</label>
+            <select id="heart-fit" class="field-select">
+              <option value="none">Nessuna</option>
+              <option value="linear">Lineare (y = a·x + b)</option>
+              <option value="power">Potenza / allometrica (y = a·x^b)</option>
+              <option value="exponential">Esponenziale (y = a·e^(b·x))</option>
+              <option value="logarithmic">Logaritmica (y = a + b·ln(x))</option>
+              <option value="poly2">Polinomiale grado 2</option>
+              <option value="poly3">Polinomiale grado 3</option>
+              <option value="custom">Personalizzata (definita da te)</option>
+            </select>
+          </div>
+
+          <div class="control-block custom-fit-block" id="heart-custom-wrap">
+            <label class="field-label" for="heart-custom">Formula personalizzata</label>
+            <p class="field-hint">Scrivi <code>y</code> in funzione di <code>x</code>. Esempi: <code>a*x^b</code>, <code>a*exp(b*x)</code>, <code>a*x+b</code>, <code>a*ln(x)+b</code>. I parametri <code>a, b, c, d</code> vengono stimati automaticamente sui dati.</p>
+            <input id="heart-custom" class="field-input" type="text" placeholder="es. a*x^b" value="a*x^b" />
+            <button class="btn-secondary" id="heart-apply-custom" type="button">Applica formula</button>
+          </div>
+
+          <div class="control-block">
+            <label class="toggle">
+              <input type="checkbox" id="heart-show-fit" checked />
+              <span class="toggle-ui"></span>
+              <span class="toggle-label">Mostra curva di fit</span>
+            </label>
+            <label class="toggle" style="margin-top:8px;">
+              <input type="checkbox" id="heart-per-group" />
+              <span class="toggle-ui"></span>
+              <span class="toggle-label">Un fit per gruppo</span>
+            </label>
+          </div>
+
+          <div class="fit-readout" id="heart-fit-readout">
+            <div class="fit-readout-title">Fit</div>
+            <div class="fit-readout-body" id="heart-fit-body">Nessun fit attivo.</div>
+          </div>
+        </aside>
+
+        <section class="panel plot-panel">
+          <div class="plot-toolbar">
+            <div class="plot-toolbar-left">
+              <h2 class="plot-title">Grafico</h2>
+              <p class="plot-sub" id="heart-plot-sub">Frequenza cardiaca vs massa</p>
+            </div>
+            <div class="plot-toolbar-right">
+              <label class="size-control">
+                <span>Altezza</span>
+                <input type="range" id="heart-height" min="360" max="860" value="560" />
+                <span class="size-val" id="heart-height-val">560 px</span>
+              </label>
+              <button class="btn-icon" id="heart-reset" type="button" title="Reimposta vista" aria-label="Reimposta vista">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 12a9 9 0 1 0 3-6.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 4v5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Reset vista</span>
+              </button>
+            </div>
+          </div>
+          <div class="plot-wrap" id="heart-plot-wrap">
+            <div id="heart-plot" class="plot"></div>
+          </div>
+          <div class="plot-footer">
+            <div class="stat-pills" id="heart-stats"></div>
+            <p class="plot-note">Suggerimento: usa la rotellina per zoommare, trascina per fare pan, doppio click per reimpostare. I controlli in alto a destra del grafico offrono zoom, pan, esportazione PNG e altro (funzionalità stile Desmos/Plotly).</p>
+          </div>
+        </section>
+      </div>
+    </section>
+    <!-- TAB 2: OBSERVATIONS -->
+    <section class="tab-panel" id="tab-obs">
+      <div class="workspace">
+        <aside class="panel controls">
+          <div class="panel-head">
+            <h2>Controlli</h2>
+            <p>Solo massa (kg) e tasso metabolico (W), per tipo di animale.</p>
+          </div>
+
+          <div class="control-block">
+            <label class="field-label" for="obs-x">Asse X</label>
+            <select id="obs-x" class="field-select"></select>
+          </div>
+          <div class="control-block">
+            <label class="field-label" for="obs-y">Asse Y</label>
+            <select id="obs-y" class="field-select"></select>
+          </div>
+
+          <div class="control-row">
+            <label class="toggle">
+              <input type="checkbox" id="obs-logx" checked />
+              <span class="toggle-ui"></span>
+              <span class="toggle-label">Scala log X</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="obs-logy" checked />
+              <span class="toggle-ui"></span>
+              <span class="toggle-label">Scala log Y</span>
+            </label>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="control-block">
+            <div class="field-label-row">
+              <span class="field-label">Tipo di animale (classe)</span>
+              <div class="mini-actions">
+                <button class="link-btn" id="obs-select-all" type="button">Tutti</button>
+                <button class="link-btn" id="obs-select-none" type="button">Nessuno</button>
+              </div>
+            </div>
+            <p class="field-hint">Ogni tipo corrisponde a una classe. Puoi aggregare più classi nello stesso grafico.</p>
+            <div id="obs-groups" class="group-list"></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="control-block">
+            <label class="field-label" for="obs-fit">Curva di fit</label>
+            <select id="obs-fit" class="field-select">
+              <option value="none">Nessuna</option>
+              <option value="linear">Lineare (y = a·x + b)</option>
+              <option value="power" selected>Potenza / allometrica (y = a·x^b)</option>
+              <option value="exponential">Esponenziale (y = a·e^(b·x))</option>
+              <option value="logarithmic">Logaritmica (y = a + b·ln(x))</option>
+              <option value="poly2">Polinomiale grado 2</option>
+              <option value="poly3">Polinomiale grado 3</option>
+              <option value="custom">Personalizzata (definita da te)</option>
+            </select>
+          </div>
+
+          <div class="control-block custom-fit-block" id="obs-custom-wrap">
+            <label class="field-label" for="obs-custom">Formula personalizzata</label>
+            <p class="field-hint">Scrivi <code>y</code> in funzione di <code>x</code>. Esempi: <code>a*x^b</code>, <code>a*exp(b*x)</code>, <code>a*x+b</code>. I parametri <code>a, b, c, d</code> vengono stimati automaticamente.</p>
+            <input id="obs-custom" class="field-input" type="text" placeholder="es. a*x^b" value="a*x^b" />
+            <button class="btn-secondary" id="obs-apply-custom" type="button">Applica formula</button>
+          </div>
+
+          <div class="control-block">
+            <label class="toggle">
+              <input type="checkbox" id="obs-show-fit" checked />
+              <span class="toggle-ui"></span>
+              <span class="toggle-label">Mostra curva di fit</span>
+            </label>
+            <label class="toggle" style="margin-top:8px;">
+              <input type="checkbox" id="obs-per-group" />
+              <span class="toggle-ui"></span>
+              <span class="toggle-label">Un fit per gruppo</span>
+            </label>
+          </div>
+
+          <div class="fit-readout" id="obs-fit-readout">
+            <div class="fit-readout-title">Fit</div>
+            <div class="fit-readout-body" id="obs-fit-body">Nessun fit attivo.</div>
+          </div>
+        </aside>
+
+        <section class="panel plot-panel">
+          <div class="plot-toolbar">
+            <div class="plot-toolbar-left">
+              <h2 class="plot-title">Grafico</h2>
+              <p class="plot-sub" id="obs-plot-sub">Tasso metabolico vs massa corporea</p>
+            </div>
+            <div class="plot-toolbar-right">
+              <label class="size-control">
+                <span>Altezza</span>
+                <input type="range" id="obs-height" min="360" max="860" value="560" />
+                <span class="size-val" id="obs-height-val">560 px</span>
+              </label>
+              <button class="btn-icon" id="obs-reset" type="button" title="Reimposta vista" aria-label="Reimposta vista">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 12a9 9 0 1 0 3-6.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 4v5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Reset vista</span>
+              </button>
+            </div>
+          </div>
+          <div class="plot-wrap" id="obs-plot-wrap">
+            <div id="obs-plot" class="plot"></div>
+          </div>
+          <div class="plot-footer">
+            <div class="stat-pills" id="obs-stats"></div>
+            <p class="plot-note">Nota: i valori sono convertiti in kg (massa) e W (tasso metabolico) quando necessario. Filtrati solo i record con entrambe le misure valide e positive.</p>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p><span class="dot"></span> Dati: <em>frequenza_cardiaca_lifespan_vs_mass_tabelle.xlsx</em> e <em>observations.xlsx</em>. Grafici interattivi con Plotly (zoom, pan, esportazione) — funzionalità in stile Desmos.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
